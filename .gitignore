@@ -9,3 +9,4 @@ backend/src/main/resources/static/
 .vscode/
 deploy/secrets.env
 deploy/app.env
+deploy/.lightsail-*.env

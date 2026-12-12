@@ -4,6 +4,8 @@
 #
 #   ADMIN_EMAIL=you@example.com ./deploy/lightsail.sh
 #
+# After the first deploy, plain ./deploy/lightsail.sh reuses the same domain, region and email.
+#
 # Optional settings (environment variables):
 #   DOMAIN        Your own domain, already pointing at the static IP. Default: <ip>.sslip.io
 #   AWS_REGION    Default: your AWS CLI region, else us-east-1   AWS_PROFILE  Any profile from ~/.aws/config
@@ -11,6 +13,12 @@
 #   RAM_GB        Instance size in GB: 1 (~$7/mo) or 2 (~$12/mo, default)
 #   SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD MAIL_FROM   Real email (e.g. Amazon SES SMTP)
 set -euo pipefail
+
+# Settings from the last successful deploy are reused unless set again on the command line.
+STATE="$(cd "$(dirname "$0")" && pwd)/.lightsail-${NAME:-listily}.env"
+if [ -f "$STATE" ]; then
+  while IFS="=" read -r k v; do if [ -n "$k" ] && [ -z "${!k:-}" ]; then export "$k=$v"; fi; done < "$STATE"
+fi
 
 : "${ADMIN_EMAIL:?Set ADMIN_EMAIL to the address that gets the first account invite}"
 case "$ADMIN_EMAIL" in
@@ -113,4 +121,5 @@ INVITE=$("${SSH[@]}" 'cd listily/deploy && sudo docker compose -f docker-compose
 [ -n "$INVITE" ] && printf '\n%s\nOpen that link to create your account.\n' "$INVITE"
 echo
 echo "SSH in:   ssh -i $KEY_FILE ubuntu@$IP"
-echo "Redeploy: ADMIN_EMAIL=$ADMIN_EMAIL ./deploy/lightsail.sh"
+printf 'AWS_REGION=%s\nDOMAIN=%s\nADMIN_EMAIL=%s\n' "$REGION" "$DOMAIN" "$ADMIN_EMAIL" > "$STATE"
+echo "Redeploy: ./deploy/lightsail.sh   (reuses $DOMAIN, $REGION and $ADMIN_EMAIL)"
