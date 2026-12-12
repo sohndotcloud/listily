@@ -1,0 +1,11 @@
+node_modules/
+frontend/dist/
+backend/target/
+backend/src/main/resources/static/
+.env
+.DS_Store
+*.log
+.idea/
+.vscode/
+deploy/secrets.env
+deploy/app.env

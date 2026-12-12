@@ -1,0 +1,44 @@
+# Full stack: Postgres + Mailpit (catches outgoing email) + the app.
+#   ADMIN_EMAIL=you@example.com docker compose up --build
+# App: http://localhost:8080   Inbox: http://localhost:8025
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: listily
+      POSTGRES_USER: listily
+      POSTGRES_PASSWORD: listily
+    ports:
+      - "5433:5432" # 5433 on the host so it doesn't clash with a local Postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U listily"]
+      interval: 3s
+      retries: 20
+
+  mail:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025" # web inbox
+      - "1025:1025" # SMTP
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/listily
+      DB_USER: listily
+      DB_PASSWORD: listily
+      SPRING_MAIL_HOST: mail
+      SPRING_MAIL_PORT: 1025
+      APP_BASE_URL: http://localhost:8080
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string-in-production}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

@@ -1,0 +1,47 @@
+# Production stack: Postgres + the app + Caddy (automatic HTTPS).
+# Settings live next to this file in secrets.env (generated once on the server) and app.env
+# (rewritten by lightsail.sh on every deploy). Only Caddy is reachable from outside.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    env_file: [secrets.env]
+    environment:
+      POSTGRES_DB: listily
+      POSTGRES_USER: listily
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U listily"]
+      interval: 5s
+      retries: 30
+
+  app:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: [secrets.env, app.env]
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/listily
+      DB_USER: listily
+      JAVA_TOOL_OPTIONS: -Xmx512m -XX:+UseSerialGC
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    env_file: [app.env]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
