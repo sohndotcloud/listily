@@ -1,5 +1,5 @@
 # Production stack: Postgres + the app + Caddy (automatic HTTPS).
-# Settings live next to this file in secrets.env (generated once on the server) and app.env
+# Settings live next to this file in secrets.env (generated once on the server), mail.env (SMTP) and app.env
 # (rewritten by lightsail.sh on every deploy). Only Caddy is reachable from outside.
 services:
   db:
@@ -22,7 +22,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    env_file: [secrets.env, app.env]
+    env_file: [secrets.env, app.env, mail.env]
     environment:
       DB_URL: jdbc:postgresql://db:5432/listily
       DB_USER: listily

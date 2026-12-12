@@ -11,7 +11,8 @@
 #   AWS_REGION    Default: your AWS CLI region, else us-east-1   AWS_PROFILE  Any profile from ~/.aws/config
 #   NAME          Instance name, default listily
 #   RAM_GB        Instance size in GB: 1 (~$7/mo) or 2 (~$12/mo, default)
-#   SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD MAIL_FROM   Real email (e.g. Amazon SES SMTP)
+#   SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD MAIL_FROM   Real email (e.g. Amazon SES SMTP).
+#                 Saved on the server; later deploys keep it unless SMTP_HOST is given again.
 set -euo pipefail
 
 # Settings from the last successful deploy are reused unless set again on the command line.
@@ -84,19 +85,19 @@ until "${SSH[@]}" true 2>/dev/null; do sleep 5; done
 step "Uploading code"
 rsync -az --delete -e "ssh -i $KEY_FILE" \
   --exclude node_modules --exclude target --exclude frontend/dist --exclude .claude --exclude .git \
-  --exclude deploy/secrets.env --exclude deploy/app.env \
+  --exclude deploy/secrets.env --exclude deploy/app.env --exclude deploy/mail.env \
   "$ROOT/" "ubuntu@$IP:listily/"
 
 step "Writing settings"
 # Secrets are generated on the server once and never leave it.
 "${SSH[@]}" 'cd listily/deploy && [ -f secrets.env ] || { umask 077; P=$(openssl rand -hex 24);
   printf "POSTGRES_PASSWORD=%s\nDB_PASSWORD=%s\nJWT_SECRET=%s\n" "$P" "$P" "$(openssl rand -hex 32)" > secrets.env; }'
-{
-  echo "DOMAIN=$DOMAIN"
-  echo "APP_BASE_URL=https://$DOMAIN"
-  echo "ADMIN_EMAIL=$ADMIN_EMAIL"
-  [ -n "${MAIL_FROM:-}" ] && echo "MAIL_FROM=$MAIL_FROM"
-  if [ -n "${SMTP_HOST:-}" ]; then
+printf 'DOMAIN=%s\nAPP_BASE_URL=https://%s\nADMIN_EMAIL=%s\n' "$DOMAIN" "$DOMAIN" "$ADMIN_EMAIL" \
+  | "${SSH[@]}" 'umask 077; cat > listily/deploy/app.env'
+# Email settings are kept on the server between deploys; they're only replaced when SMTP_HOST is given.
+if [ -n "${SMTP_HOST:-}" ]; then
+  {
+    echo "MAIL_FROM=${MAIL_FROM:-Listily <no-reply@$DOMAIN>}"
     echo "SPRING_MAIL_HOST=$SMTP_HOST"
     echo "SPRING_MAIL_PORT=${SMTP_PORT:-587}"
     echo "SPRING_MAIL_USERNAME=${SMTP_USERNAME:-}"
@@ -104,8 +105,9 @@ step "Writing settings"
     echo "SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true"
     echo "SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true"
     echo "SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED=true"
-  fi
-} | "${SSH[@]}" 'umask 077; cat > listily/deploy/app.env'
+  } | "${SSH[@]}" 'umask 077; cat > listily/deploy/mail.env'
+fi
+"${SSH[@]}" 'umask 077; touch listily/deploy/mail.env'
 
 step "Building and starting (first build takes 5-10 minutes)"
 "${SSH[@]}" 'cd listily/deploy && sudo docker compose -f docker-compose.prod.yml up -d --build --remove-orphans && sudo docker image prune -f >/dev/null'
