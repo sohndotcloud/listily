@@ -6,15 +6,21 @@
 #
 # Optional settings (environment variables):
 #   DOMAIN        Your own domain, already pointing at the static IP. Default: <ip>.sslip.io
-#   AWS_REGION    Default us-east-1          AWS_PROFILE  Any profile from ~/.aws/config
+#   AWS_REGION    Default: your AWS CLI region, else us-east-1   AWS_PROFILE  Any profile from ~/.aws/config
 #   NAME          Instance name, default listily
 #   RAM_GB        Instance size in GB: 1 (~$7/mo) or 2 (~$12/mo, default)
 #   SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD MAIL_FROM   Real email (e.g. Amazon SES SMTP)
 set -euo pipefail
 
 : "${ADMIN_EMAIL:?Set ADMIN_EMAIL to the address that gets the first account invite}"
+case "$ADMIN_EMAIL" in
+  *@example.com|*@example.org) echo "ADMIN_EMAIL is a placeholder; use your real address (it's used for the HTTPS certificate too)"; exit 1 ;;
+  ?*@?*.?*) ;;
+  *) echo "ADMIN_EMAIL doesn't look like an email address: $ADMIN_EMAIL"; exit 1 ;;
+esac
 NAME=${NAME:-listily}
-REGION=${AWS_REGION:-us-east-1}
+REGION=${AWS_REGION:-$(aws configure get region 2>/dev/null || true)}
+REGION=${REGION:-us-east-1}
 RAM_GB=${RAM_GB:-2}
 KEY_NAME=${NAME}-key
 KEY_FILE=$HOME/.ssh/${NAME}_lightsail
