@@ -29,6 +29,8 @@ and let them quietly mark what they're getting. The list owner never sees who cl
 - **Copy a list.** Turn last year's list into this year's; gifts come along, check-offs don't.
 - **Reminders.** A week and a day before a list's date, everyone who can see it (not the owner) gets an email
   with how many gifts are still open. Runs daily at 9:00 (`REMINDERS_CRON`).
+- **Rate limiting.** Per-IP limits on sign-in (10 per 5 min), password reset emails (5 per 15 min),
+  signup, invite lookups and link lookups (30 per min). Over the limit gets HTTP 429 with `Retry-After`.
 - **Dashboard search** across list titles and people, and past lists tucked into their own section. If the person isn't a member yet, they get an invite
   and the list is waiting for them when they sign up.
 - **Checking off.** On anyone else's list you can check off what you're getting; others see who's on it so nobody
